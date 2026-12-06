@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Clawd Scholar",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A study-buddy Clawd in a graduation cap that sits on your Claude prompt box: happy when you ask why, uneasy when you paste whole homework.",
   "permissions": ["storage"],
   "icons": { "48": "icons/48.png", "128": "icons/128.png" },

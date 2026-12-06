@@ -34,6 +34,11 @@
   .say{position:fixed;max-width:260px;background:#fff;color:#1b2133;border-radius:14px;padding:9px 12px;font-size:13.5px;line-height:1.3;
        box-shadow:0 6px 24px #0003;opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;pointer-events:none}
   .say.on{opacity:1;transform:none}
+  .peek{position:fixed;right:18px;bottom:18px;width:44px;height:44px;border-radius:50%;border:0;background:#D97757;color:#fff;font-size:22px;
+        cursor:pointer;box-shadow:0 4px 14px #0004;display:none;padding:0;margin:0;line-height:44px;text-align:center}
+  .peek:hover{transform:scale(1.08)}
+  .hidden .buddy,.hidden .say,.hidden .panel{display:none!important}
+  .hidden .peek{display:block}
   .say small{display:block;color:#6b7387;margin-top:4px;font-size:11.5px}
   .panel{position:fixed;width:300px;max-height:60vh;overflow:auto;background:#fff;color:#1b2133;border-radius:16px;padding:14px 16px;
          box-shadow:0 12px 40px #0004;display:none;font-size:14px}
@@ -65,6 +70,7 @@
   @keyframes swing{50%{transform:rotate(9deg)}}
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<div id="wrap"><button class="peek" id="peek" title="Bring Clawd back" aria-label="Bring Clawd back">🎓</button>
 <div class="say" id="say"></div>
 <div class="panel" id="panel"></div>
 <div class="buddy calm" id="buddy" title="Clawd Scholar: click for your weekly list" role="button" tabindex="0" aria-label="Clawd Scholar">
@@ -86,10 +92,11 @@
     <g class="spark" fill="#F2C14E" shape-rendering="auto"><path d="M14 30 l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/><path d="M128 44 l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g>
     <g class="sweat" shape-rendering="auto"><path d="M114 36 q6 9 0 12 q-6-3 0-12z" fill="#7cc4f5"/></g>
   </svg>
-</div>`;
+</div></div>`;
   (document.body || document.documentElement).append(host);
   const $ = id => root.getElementById(id);
   const buddy = $('buddy'), say = $('say'), panel = $('panel');
+  $('peek').onclick = () => { state.hidden = false; save(); place(); mood('happy', 'I’m back! 🎓'); };
 
   // ---- finding the prompt box ----
   const SELECTORS = ['[data-testid="chat-input"]', 'div.ProseMirror[contenteditable="true"]', 'div[contenteditable="true"]', 'textarea'];
@@ -107,7 +114,7 @@
   // ---- placement: perched on the top-right edge of the prompt box ----
   let pos = { x: innerWidth - 124, y: innerHeight - 150 };
   function place() {
-    host.style.display = state.hidden ? 'none' : '';
+    root.getElementById('wrap').className = state.hidden ? 'hidden' : '';
     const c = composer();
     if (c) {
       const r = boxOf(c).getBoundingClientRect();
@@ -194,7 +201,7 @@
       <div class="bar"><i class="g" style="width:${t ? w.learning / t * 100 : 0}%"></i><i class="b" style="width:${t ? w.outsourcing / t * 100 : 0}%"></i></div>
       <div class="muted">${w.learning} learning · ${w.outsourcing} outsourcing · last 7 days</div>
       <ul id="list"></ul>
-      <button id="copy">Copy list</button><button id="reset">Reset</button><button id="hide">Hide Clawd</button>`;
+      <button id="copy">Copy list</button><button id="reset">Reset</button><button id="hide" title="Shrinks Clawd to a 🎓 button in the corner">Hide Clawd</button>`;
     const ul = root.getElementById('list');
     if (!w.topics.length) { const li = document.createElement('li'); li.textContent = 'Nothing yet. Ask “explain why …”!'; ul.append(li); }
     for (const e of w.topics) { const li = document.createElement('li'); li.textContent = e.topic; ul.append(li); }
