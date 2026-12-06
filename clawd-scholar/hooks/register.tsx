@@ -87,6 +87,20 @@ function speech(mood: Mood, entry: Entry | null): string {
   return mood === 'uneasy' ? 'Try asking *why* next time. Future-you will thank you.' : 'Okay! I\'m listening.'
 }
 
+/** Clawd as plain text, for apps that show a command's text but not its drawing. */
+function art(mood: Mood, words: string): string {
+  const eyes = mood === 'uneasy' ? '▐▙███▟▌' : '▐▛███▜▌'
+  const side = mood === 'happy' ? ' ✦' : mood === 'uneasy' ? ' ╹' : ''
+
+  return [
+    ' ▗▄▄▄▄▄▄▄▖',
+    ' ▝▀▜███▛▀▘┐',
+    `  ${eyes} ●    Clawd 🎓`,
+    ` ▝▜█████▛▘${side}   “${words}”`,
+    '   ▘▘ ▝▝',
+  ].join('\n')
+}
+
 function weekText(summary: Week): string {
   if (summary.topics.length === 0) {
     return 'Nothing on your "things I actually learned" list yet this week.\nTry a prompt like "explain why …" or "help me understand …".'
@@ -141,13 +155,25 @@ export const register: Register = on => {
     }
     await $.ui.open({ id: PANE, title: TITLE })
 
-    return { text: 'Clawd Scholar pane opened. Try /learned, /clawd coach on|off, /clawd reset.' }
+    const summary = await refresh($)
+    const entry = await read($, last)
+    const mood = moodOf(entry, summary)
+
+    return {
+      text:
+        art(mood, speech(mood, entry)) +
+        '\n\n' +
+        weekText(summary) +
+        '\n\nCommands: /learned · /clawd coach on|off · /clawd reset',
+    }
   })
 
   on('command.run', { command: 'learned' }, async $ => {
     const summary = await refresh($)
+    const entry = await read($, last)
+    const mood = moodOf(entry, summary)
 
-    return { text: weekText(summary) }
+    return { text: art(mood, speech(mood, entry)) + '\n\n' + weekText(summary) }
   })
 
   on('prompt.submit', async ($, e, next) => {
