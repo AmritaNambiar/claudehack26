@@ -1,0 +1,6 @@
+{
+  "name": "clawd-scholar",
+  "version": "0.1.0",
+  "description": "Clawd in a graduation cap: a study buddy pane that tracks learning vs. outsourcing in your prompts and keeps a weekly 'things I actually learned' list.",
+  "types": "./types/index.d.ts"
+}
