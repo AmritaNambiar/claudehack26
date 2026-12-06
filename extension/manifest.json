@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Clawd Scholar",
+  "version": "0.1.0",
+  "description": "A study-buddy Clawd in a graduation cap that sits on your Claude prompt box: happy when you ask why, uneasy when you paste whole homework.",
+  "permissions": ["storage"],
+  "icons": { "48": "icons/48.png", "128": "icons/128.png" },
+  "content_scripts": [
+    {
+      "matches": ["https://claude.ai/*"],
+      "js": ["classify.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
