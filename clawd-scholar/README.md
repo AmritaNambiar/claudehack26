@@ -6,6 +6,8 @@ A Claude Code mod that puts Clawd, wearing a graduation cap, in a side pane as a
 - **Uneasy** (sweat drop, eyes down) when you paste a whole homework question: numbered problems, (a)/(b)/(c) parts, point values, "answer the following", "just give me the answer".
 - Keeps a weekly **"Things I actually learned"** list built from your learning prompts.
 
+Clawd shows up **right under each prompt** you send when it's a learning or outsourcing one (quiet for everything else), as a full card when you run `/clawd` or `/learned`, and in a side pane where your app supports panes (e.g. the terminal's fullscreen layout).
+
 ```
   ▗▄▄▄▄▄▄▄▄▖
   ▝▀▀▜██▛▀▀▘┐

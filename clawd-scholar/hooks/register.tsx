@@ -172,80 +172,149 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text, Button } = $.ui.resolve(e)
+    const T = $.ui.resolve(e)
     const entry = await read($, last)
     const summary = await read($, week)
     const isCoach = await read($, coach)
-    const mood = moodOf(entry, summary)
-
-    const body = mood === 'uneasy' ? '#C98A5F' : ORANGE
-    const eyes = mood === 'uneasy' ? ' ▐▙███▟▌ ' : ' ▐▛███▜▌ '
-    const side = mood === 'happy' ? '  ✦' : mood === 'uneasy' ? '  ╹' : ''
-    const sideColor = mood === 'happy' ? GOLD : '#6FA8DC'
-
-    const total = summary.learning + summary.outsourcing
-    const width = Math.max(10, Math.min(24, (e.props.bodyColumns ?? 32) - 12))
-    const filled = total === 0 ? 0 : Math.round((summary.learning / total) * width)
-    const pct = total === 0 ? '—' : `${Math.round((summary.learning / total) * 100)}%`
     const room = Math.max(3, (e.viewport?.rows ?? 30) - 22)
 
     return (
-      <Box flexDirection="column">
-        <Box flexDirection="column">
-          <Text color={CAP} mono>{'  ▗▄▄▄▄▄▄▄▄▖'}</Text>
-          <Box flexDirection="row">
-            <Text color={CAP} mono>{'  ▝▀▀▜██▛▀▀▘'}</Text>
-            <Text color={GOLD} mono>{'┐'}</Text>
-          </Box>
-          <Box flexDirection="row">
-            <Text color={body} mono>{'  ' + eyes}</Text>
-            <Text color={GOLD} mono>{' ●'}</Text>
-          </Box>
-          <Box flexDirection="row">
-            <Text color={body} mono>{'   ▝▜█████▛▘'}</Text>
-            <Text color={sideColor} mono>{side}</Text>
-          </Box>
-          <Text color={body} mono>{'     ▘▘ ▝▝'}</Text>
-        </Box>
-
-        <Text italic>“{speech(mood, entry)}”</Text>
-        {entry && entry.reasons.length > 0 && (
-          <Text dimColor>Why I think so: {entry.reasons.slice(0, 3).join(', ')}</Text>
-        )}
-
-        <Text> </Text>
-        <Text bold>Learning vs. outsourcing (7 days)</Text>
-        <Box flexDirection="row">
-          <Text color={GREEN} mono>{'█'.repeat(filled)}</Text>
-          <Text color={RED} mono>{'█'.repeat(total === 0 ? 0 : width - filled)}</Text>
-          <Text dimColor mono>{total === 0 ? '░'.repeat(width) : ''}</Text>
-          <Text> {pct} learning</Text>
-        </Box>
-        <Text dimColor>
-          {summary.learning} learning · {summary.outsourcing} outsourcing · {summary.neutral} other
-        </Text>
-
-        <Text> </Text>
-        <Text bold>Things I actually learned this week</Text>
-        {summary.topics.length === 0 && <Text dimColor>Nothing yet. Ask “explain why …”.</Text>}
-        {summary.topics.slice(0, room).map(one => (
-          <Text>• {one.topic}</Text>
-        ))}
-        {summary.topics.length > room && <Text dimColor>…and {summary.topics.length - room} more (/learned)</Text>}
-
-        <Text> </Text>
-        <Box flexDirection="row">
-          <Button
-            key="coach"
-            label={isCoach ? 'Coach mode: on' : 'Coach mode: off'}
-            onPress={async () => {
-              const next = !isCoach
-              await $.store.set('coach', next)
-              await update($, coach, () => next)
-            }}
-          />
-        </Box>
-      </Box>
+      <T.Box flexDirection="column">
+        {card(T, moodOf(entry, summary), speech(moodOf(entry, summary), entry), entry)}
+        <T.Text> </T.Text>
+        {weekView(T, summary, e.props.bodyColumns ?? 32, room)}
+        <T.Text> </T.Text>
+        <T.Button
+          key="coach"
+          label={isCoach ? 'Coach mode: on' : 'Coach mode: off'}
+          onPress={async () => {
+            const flipped = !isCoach
+            await $.store.set('coach', flipped)
+            await update($, coach, () => flipped)
+          }}
+        />
+      </T.Box>
     )
   })
+
+  // Clawd reacts right under each prompt you send, so it shows up in every app,
+  // including ones that don't show side panes.
+  on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
+    const row = await next(e)
+    const text = e.props.text
+    if (e.props.origin.kind !== 'composer' || e.props.task || e.props.from || text.trim().startsWith('/')) {
+      return row
+    }
+    const entry = classify(text, 0)
+    if (entry.kind === 'neutral') return row
+    const T = $.ui.resolve(e)
+    const mood: Mood = entry.kind === 'learning' ? 'happy' : 'uneasy'
+    const words =
+      entry.kind === 'learning'
+        ? entry.topic
+          ? `Ooh, a real question! Added to your list: “${entry.topic}”`
+          : 'Ooh, a real question! Love that you\'re digging in.'
+        : 'Uh… that looks like the whole homework. What part is tripping you up?'
+
+    return (
+      <T.Box flexDirection="column">
+        {row}
+        <T.Box flexDirection="column" borderStyle="round" borderColor={mood === 'happy' ? GREEN : RED} paddingX={1}>
+          {card(T, mood, words, entry)}
+        </T.Box>
+      </T.Box>
+    )
+  })
+
+  // /clawd and /learned draw Clawd and the weekly list right in the chat.
+  on('ui.render', { component: 'CommandOutput', props: { command: 'clawd' } }, async ($, e, next) =>
+    e.props.isErrored ? next(e) : commandTree($, $.ui.resolve(e), e.props.args.trim() ? e.props.text : '', e.viewport?.columns),
+  )
+  on('ui.render', { component: 'CommandOutput', props: { command: 'learned' } }, async ($, e, next) =>
+    e.props.isErrored ? next(e) : commandTree($, $.ui.resolve(e), '', e.viewport?.columns),
+  )
+}
+
+// ---- drawing -------------------------------------------------------------
+
+async function commandTree($: EngineInterface, T: Table, note: string, columns = 60) {
+  const entry = await read($, last)
+  const summary = await read($, week)
+  const mood = moodOf(entry, summary)
+
+  return (
+    <T.Box flexDirection="column" borderStyle="round" borderColor={ORANGE} paddingX={1}>
+      {card(T, mood, note || speech(mood, entry), null)}
+      <T.Text> </T.Text>
+      {weekView(T, summary, columns, 50)}
+    </T.Box>
+  )
+}
+
+type Table = ReturnType<EngineInterface['ui']['resolve']>
+
+/** Clawd in a cap, with a speech line beside it. */
+function card(T: Table, mood: Mood, words: string, entry: Entry | null) {
+  const body = mood === 'uneasy' ? '#C98A5F' : ORANGE
+  const eyes = mood === 'uneasy' ? '▐▙███▟▌' : '▐▛███▜▌'
+  const side = mood === 'happy' ? ' ✦' : mood === 'uneasy' ? ' ╹' : '  '
+  const sideColor = mood === 'happy' ? GOLD : '#6FA8DC'
+
+  return (
+    <T.Box flexDirection="row">
+      <T.Box flexDirection="column" marginRight={2}>
+        <T.Text mono>{' ▗▄▄▄▄▄▄▄▖  '}</T.Text>
+        <T.Box flexDirection="row">
+          <T.Text mono>{' ▝▀▜███▛▀▘'}</T.Text>
+          <T.Text color={GOLD} mono>{'┐ '}</T.Text>
+        </T.Box>
+        <T.Box flexDirection="row">
+          <T.Text color={body} mono>{'  ' + eyes}</T.Text>
+          <T.Text color={GOLD} mono>{' ●'}</T.Text>
+        </T.Box>
+        <T.Box flexDirection="row">
+          <T.Text color={body} mono>{' ▝▜█████▛▘'}</T.Text>
+          <T.Text color={sideColor} mono>{side}</T.Text>
+        </T.Box>
+        <T.Text color={body} mono>{'   ▘▘ ▝▝    '}</T.Text>
+      </T.Box>
+      <T.Box flexDirection="column" flexShrink={1}>
+        <T.Text bold>Clawd 🎓</T.Text>
+        <T.Text italic>“{words}”</T.Text>
+        {entry && entry.reasons.length > 0 && (
+          <T.Text dimColor>Why I think so: {entry.reasons.slice(0, 3).join(', ')}</T.Text>
+        )}
+      </T.Box>
+    </T.Box>
+  )
+}
+
+/** The learning bar and the "things I actually learned" list. */
+function weekView(T: Table, summary: Week, columns: number, room: number) {
+  const total = summary.learning + summary.outsourcing
+  const width = Math.max(10, Math.min(24, columns - 16))
+  const filled = total === 0 ? 0 : Math.round((summary.learning / total) * width)
+  const pct = total === 0 ? '—' : `${Math.round((summary.learning / total) * 100)}%`
+
+  return (
+    <T.Box flexDirection="column">
+      <T.Text bold>Learning vs. outsourcing (7 days)</T.Text>
+      <T.Box flexDirection="row">
+        <T.Text color={GREEN} mono>{'█'.repeat(filled)}</T.Text>
+        <T.Text color={RED} mono>{'█'.repeat(total === 0 ? 0 : width - filled)}</T.Text>
+        <T.Text dimColor mono>{total === 0 ? '░'.repeat(width) : ''}</T.Text>
+        <T.Text> {pct} learning</T.Text>
+      </T.Box>
+      <T.Text dimColor>
+        {summary.learning} learning · {summary.outsourcing} outsourcing · {summary.neutral} other
+      </T.Text>
+      <T.Text> </T.Text>
+      <T.Text bold>Things I actually learned this week</T.Text>
+      {summary.topics.length === 0 && <T.Text dimColor>Nothing yet. Ask “explain why …”.</T.Text>}
+      {summary.topics.slice(0, room).map(one => (
+        <T.Text>• {one.topic}</T.Text>
+      ))}
+      {summary.topics.length > room && <T.Text dimColor>…and {summary.topics.length - room} more (/learned)</T.Text>}
+    </T.Box>
+  )
 }

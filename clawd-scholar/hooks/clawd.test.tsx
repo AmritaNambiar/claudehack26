@@ -83,3 +83,54 @@ test('coach off leaves the prompt untouched', async ($, on) => {
   const sent = await $.prompt.submit({ text: HOMEWORK, wait: false, origin: ME })
   expect(sent.context ?? []).toEqual([])
 })
+
+test('Clawd shows up under your prompt in the chat, on every surface', async ($, on) => {
+  engine(on)
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+
+    return <Text>your message</Text>
+  })
+  for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
+    const happy = await $.ui.mount({
+      plugin: 'clawd-scholar',
+      surface,
+      component: 'UserMessage',
+      requestId: 'm1',
+      props: { text: 'explain why ice floats', origin: ME, isExpanded: false },
+    })
+    expect(await happy.find({ type: 'Text', text: /your message/ })).toBeDefined()
+    expect(await happy.find({ type: 'Text', text: /Why ice floats/ })).toBeDefined()
+    await happy.unmount()
+
+    const uneasy = await $.ui.mount({
+      plugin: 'clawd-scholar',
+      surface,
+      component: 'UserMessage',
+      requestId: 'm2',
+      props: { text: HOMEWORK, origin: ME, isExpanded: false },
+    })
+    expect(await uneasy.find({ type: 'Text', text: /whole homework/ })).toBeDefined()
+    await uneasy.unmount()
+
+    const plain = await $.ui.mount({
+      plugin: 'clawd-scholar',
+      surface,
+      component: 'UserMessage',
+      requestId: 'm3',
+      props: { text: 'rename this variable', origin: ME, isExpanded: false },
+    })
+    expect(await plain.find({ type: 'Text', text: /Clawd/ })).toBeUndefined()
+    await plain.unmount()
+
+    const learned = await $.ui.mount({
+      plugin: 'clawd-scholar',
+      surface,
+      component: 'CommandOutput',
+      requestId: 'c1',
+      props: { command: 'learned', args: '', text: '', isErrored: false },
+    })
+    expect(await learned.find({ type: 'Text', text: /Things I actually learned/ })).toBeDefined()
+    await learned.unmount()
+  }
+})
